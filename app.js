@@ -78,13 +78,22 @@ function iniciarServicos() {
 }
 
 function calcularCrewRest() {
+    const tipo = document.getElementById('rest-tipo').value;
+    const campoServico = document.getElementById('rest-servico').parentElement;
+    const notaEl = document.querySelector('#sec-rest .note');
+
+    // Esconde o campo de 2º serviço se for Médio Curso
+    campoServico.style.display = (tipo === 'MC') ? 'none' : 'block';
+
     const ini = horaParaMinutos(document.getElementById('rest-inicio').value);
     let ater = horaParaMinutos(document.getElementById('rest-aterragem').value);
     const servico = parseInt(document.getElementById('rest-servico').value);
-    const margemCabine = 30;
 
     if (ater <= ini) ater += 1440;
-    const tempoLiquidoDescanso = (ater - ini) - servico - margemCabine;
+
+    // Médio Curso: apenas 30 min antes do pouso | Longo Curso: 2º serviço + 10 min de margem
+    const tempoAntesAterragem = (tipo === 'LC') ? (servico + 10) : 30;
+    const tempoLiquidoDescanso = (ater - ini) - tempoAntesAterragem;
 
     if (tempoLiquidoDescanso <= 20) {
         document.getElementById('rest-aviso').style.display = 'block';
@@ -96,7 +105,7 @@ function calcularCrewRest() {
     document.getElementById('rest-resultados').style.display = 'grid';
 
     const duracaoTurno = Math.floor(tempoLiquidoDescanso / 2);
-    const t2Fim = ater - margemCabine;
+    const t2Fim = ater - tempoAntesAterragem;
 
     document.getElementById('t1-ini').textContent = minutosParaHora(ini);
     document.getElementById('t1-fim').textContent = minutosParaHora(ini + duracaoTurno);
@@ -105,6 +114,14 @@ function calcularCrewRest() {
     document.getElementById('t2-ini').textContent = minutosParaHora(t2Fim - duracaoTurno);
     document.getElementById('t2-fim').textContent = minutosParaHora(t2Fim);
     document.getElementById('t2-dur').textContent = formatarDuracao(duracaoTurno);
+
+    // Atualiza a nota informativa no fundo consoante a operação
+    if (tipo === 'MC') {
+        notaEl.textContent = '* Médio Curso: termina o 2º turno 30 min antes da aterragem.';
+    } else {
+        const hora2Servico = minutosParaHora(ater - servico);
+        notaEl.textContent = `* Início do 2º serviço de bordo às ${hora2Servico} (10 min após o fim do 2º turno).`;
+    }
 }
 
 iniciarServicos();
