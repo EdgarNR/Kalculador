@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>FTL & Crew Rest</title>
+    <style>
+        :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --accent-dark: #0284c7; --border: #334155; --danger: #f87171; }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); margin: 0; padding: 16px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 480px; }
+        h1 { font-size: 1.3rem; text-align: center; margin-bottom: 16px; color: var(--accent); }
+        .tabs { display: flex; background: var(--card); border-radius: 12px; padding: 4px; margin-bottom: 20px; border: 1px solid var(--border); }
+        .tab { flex: 1; text-align: center; padding: 10px; border-radius: 8px; cursor: pointer; font-weight: 600; color: var(--muted); }
+        .tab.active { background: var(--accent-dark); color: white; }
+        .card { background: var(--card); border-radius: 16px; padding: 20px; border: 1px solid var(--border); margin-bottom: 16px; }
+        .field { margin-bottom: 16px; }
+        label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+        select, input[type="time"] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1rem; }
+        .result-box { background: rgba(56, 189, 248, 0.1); border: 1px solid var(--accent); border-radius: 12px; padding: 16px; text-align: center; margin-top: 10px; }
+        .result-title { font-size: 0.85rem; color: var(--accent); text-transform: uppercase; }
+        .result-value { font-size: 2rem; font-weight: 700; margin: 6px 0; }
+        .result-sub { font-size: 0.85rem; color: var(--muted); }
+        .note { font-size: 0.75rem; color: var(--muted); margin-top: 14px; line-height: 1.4; }
+        .turno-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+        .turno-card { background: var(--bg); padding: 12px; border-radius: 10px; border: 1px solid var(--border); }
+        .turno-card h3 { margin: 0 0 8px 0; font-size: 0.95rem; color: var(--accent); }
+        .turno-card p { margin: 4px 0; font-size: 0.9rem; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>✈️ Calculadora Tripulação</h1>
+    <div class="tabs">
+        <div class="tab active" onclick="mudarSeparador('ftl', this)">Tempos de Trabalho</div>
+        <div class="tab" onclick="mudarSeparador('rest', this)">Crew Rest</div>
+    </div>
+    <div id="sec-ftl" class="card">
+        <div class="field">
+            <label>Tipo de Operação</label>
+            <select id="ftl-tipo" onchange="atualizarFormFTL()">
+                <option value="MC">Médio Curso</option>
+                <option value="LC">Longo Curso</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>Hora de Apresentação</label>
+            <input type="time" id="ftl-hora" value="08:30" onchange="calcularFTL()">
+        </div>
+        <div class="field" id="campo-aterragens">
+            <label>Número de Aterragens</label>
+            <select id="ftl-aterragens" onchange="calcularFTL()">
+                <option value="1">1 Aterragem (Uma a Quatro no MC)</option>
+                <option value="2">2 Aterragens</option>
+                <option value="3">3 Aterragens</option>
+                <option value="4">4 Aterragens</option>
+            </select>
+        </div>
+        <div class="result-box">
+            <div class="result-title">Limite Máximo de Trabalho</div>
+            <div class="result-value" id="ftl-resultado">12h 30m</div>
+            <div class="result-sub" id="ftl-fim-previsto">Fim máximo às 21:00</div>
+        </div>
+        <p class="note">* O valor poderá diferir em função da aplicabilidade do ATE (Cláusula 4ª, Ponto 1, Alínea C).<br>* Nos aviões Longo Curso com crew rest, aplicam-se os limites da regulamentação europeia.</p>
+    </div>
+    <div id="sec-rest" class="card hidden">
+        <div class="field">
+            <label>Tipo de Operação</label>
+            <select id="rest-tipo" onchange="calcularCrewRest()">
+                <option value="MC">Médio Curso (1 Serviço de Bordo)</option>
+                <option value="LC" selected>Longo Curso (Inclui 2º Serviço de Bordo)</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>Início do Descanso (1º Turno)</label>
+            <input type="time" id="rest-inicio" value="23:00" onchange="calcularCrewRest()">
+        </div>
+        <div class="field">
+            <label>Hora Prevista de Aterragem</label>
+            <input type="time" id="rest-aterragem" value="06:30" onchange="calcularCrewRest()">
+        </div>
+        <div class="field">
+            <label>Tempo Total de Serviço de Bordo</label>
+            <select id="rest-servico" onchange="calcularCrewRest()"></select>
+        </div>
+        <div class="result-box" id="rest-aviso" style="display:none; border-color: var(--danger);">
+            <div class="result-title" style="color: var(--danger);">Tempo Insuficiente</div>
+            <div class="result-sub">O tempo de serviço excede o tempo disponível até à aterragem.</div>
+        </div>
+        <div class="turno-grid" id="rest-resultados">
+            <div class="turno-card"><h3>1º Turno</h3><p>Início: <strong id="t1-ini">--:--</strong></p><p>Fim: <strong id="t1-fim">--:--</strong></p><p>Duração: <strong id="t1-dur">--</strong></p></div>
+            <div class="turno-card"><h3>2º Turno</h3><p>Início: <strong id="t2-ini">--:--</strong></p><p>Fim: <strong id="t2-fim">--:--</strong></p><p>Duração: <strong id="t2-dur">--</strong></p></div>
+        </div>
+        <p class="note">* Inclui margem de segurança de 30 min antes da aterragem para preparação de cabine.</p>
+    </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
