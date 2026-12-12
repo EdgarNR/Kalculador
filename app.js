@@ -43,8 +43,19 @@ function atualizarFormFTL() {
 }
 
 function calcularFTL() {
+    const horaVal = document.getElementById('ftl-hora').value;
+    const resEl = document.getElementById('ftl-resultado');
+    const fimEl = document.getElementById('ftl-fim-previsto');
+
+    if (!horaVal) {
+        resEl.textContent = "--h --m";
+        resEl.style.color = "var(--muted)";
+        fimEl.textContent = "Introduz a hora de apresentação";
+        return;
+    }
+
     const tipo = document.getElementById('ftl-tipo').value;
-    const horaMin = horaParaMinutos(document.getElementById('ftl-hora').value);
+    const horaMin = horaParaMinutos(horaVal);
     const aterragens = parseInt(document.getElementById('ftl-aterragens').value) - 1;
     let limiteMin = null;
 
@@ -55,9 +66,6 @@ function calcularFTL() {
         const faixa = regrasLC.find(r => r.ini <= r.fim ? (horaMin >= r.ini && horaMin <= r.fim) : (horaMin >= r.ini || horaMin <= r.fim));
         if (faixa) limiteMin = faixa.lim[aterragens];
     }
-
-    const resEl = document.getElementById('ftl-resultado');
-    const fimEl = document.getElementById('ftl-fim-previsto');
 
     if (limiteMin === null) {
         resEl.textContent = "Não Permitido (-)";
@@ -72,6 +80,7 @@ function calcularFTL() {
 
 function iniciarServicos() {
     const select = document.getElementById('rest-servico');
+    select.innerHTML = "";
     for (let m = 60; m <= 120; m += 5) select.innerHTML += `<option value="${m}">${minutosParaHora(m)}</option>`;
     select.innerHTML += `<option value="180">03:00</option><option value="240">04:00</option>`;
     select.value = "90";
@@ -81,49 +90,76 @@ function calcularCrewRest() {
     const tipo = document.getElementById('rest-tipo').value;
     const campoServico = document.getElementById('rest-servico').parentElement;
     const notaEl = document.querySelector('#sec-rest .note');
-
-    // Esconde o campo de 2º serviço se for Médio Curso
     campoServico.style.display = (tipo === 'MC') ? 'none' : 'block';
 
-    const ini = horaParaMinutos(document.getElementById('rest-inicio').value);
-    let ater = horaParaMinutos(document.getElementById('rest-aterragem').value);
-    const servico = parseInt(document.getElementById('rest-servico').value);
+    const iniVal = document.getElementById('rest-inicio').value;
+    const aterVal = document.getElementById('rest-aterragem').value;
+
+    if (!iniVal || !aterVal) {
+        document.getElementById('rest-aviso').style.display = 'none';
+        document.getElementById('rest-resultados').style.display = 'grid';
+        ['t1-ini', 't1-fim', 't2-ini', 't2-fim'].forEach(id => document.getElementById(id).textContent = '--:--');
+        ['t1-dur', 't2-dur'].forEach(id => document.getElementById(id).textContent = '--');
+        notaEl.textContent = '* Preenche as horas para calcular os turnos.';
+        return;
+    }
+
+    const ini = horaParaMinutos(iniVal); // J3 / J10
+    let ater = horaParaMinutos(aterVal);  // J7 / J16
+    const servico = parseInt(document.getElementById('rest-servico').value); // K15
 
     if (ater <= ini) ater += 1440;
 
-    // Médio Curso: apenas 30 min antes do pouso | Longo Curso: 2º serviço + 10 min de margem
-    const tempoAntesAterragem = (tipo === 'LC') ? (servico + 10) : 30;
-    const tempoLiquidoDescanso = (ater - ini) - tempoAntesAterragem;
+    let t1Ini = ini, t1Fim, t2Ini, t2Fim;
 
-    if (tempoLiquidoDescanso <= 20) {
-        document.getElementById('rest-aviso').style.display = 'block';
-        document.getElementById('rest-resultados').style.display = 'none';
-        return;
+    if (tipo === 'MC') {
+        // Fórmulas exatas Médio Curso (linhas 3 a 7)
+        t2Fim = ater - 30;                     // K6 = J7 - 30m
+        const metade = (t2Fim - ini - 10) / 2; // M5 = ((J6 - J3) - 10m) / 2
+        t1Fim = ini + metade;                  // K4 = K3 + M5
+        t2Ini = ini + metade + 10;             // K5 = J3 + M5 + 10m
+
+        if (metade <= 10) {
+            document.getElementById('rest-aviso').style.display = 'block';
+            document.getElementById('rest-resultados').style.display = 'none';
+            return;
+        }
+        notaEl.textContent = '* Inclui 10 min de transição entre turnos e 30 min antes da aterragem.';
+    } else {
+        // Fórmulas exatas Longo Curso (linhas 10 a 16)
+        const hora2Servico = ater - servico;   // K14 = J16 - K15
+        const metade = (hora2Servico - ini) / 2; // M12 = (J14 - J10) / 2
+        t2Ini = ini + metade;                  // K12 = J10 + M12
+        t1Fim = t2Ini - 10;                    // K11 = K12 - 10m
+        t2Fim = hora2Servico - 10;             // K13 = K14 - 10m
+
+        if ((t1Fim - ini) <= 10) {
+            document.getElementById('rest-aviso').style.display = 'block';
+            document.getElementById('rest-resultados').style.display = 'none';
+            return;
+        }
+        notaEl.textContent = `* Início do 2º serviço de bordo às ${minutosParaHora(hora2Servico)} (10 min após fim do 2º turno).`;
     }
 
     document.getElementById('rest-aviso').style.display = 'none';
     document.getElementById('rest-resultados').style.display = 'grid';
 
-    const duracaoTurno = Math.floor(tempoLiquidoDescanso / 2);
-    const t2Fim = ater - tempoAntesAterragem;
+    document.getElementById('t1-ini').textContent = minutosParaHora(t1Ini);
+    document.getElementById('t1-fim').textContent = minutosParaHora(t1Fim);
+    document.getElementById('t1-dur').textContent = formatarDuracao(t1Fim - t1Ini);
 
-    document.getElementById('t1-ini').textContent = minutosParaHora(ini);
-    document.getElementById('t1-fim').textContent = minutosParaHora(ini + duracaoTurno);
-    document.getElementById('t1-dur').textContent = formatarDuracao(duracaoTurno);
-
-    document.getElementById('t2-ini').textContent = minutosParaHora(t2Fim - duracaoTurno);
+    document.getElementById('t2-ini').textContent = minutosParaHora(t2Ini);
     document.getElementById('t2-fim').textContent = minutosParaHora(t2Fim);
-    document.getElementById('t2-dur').textContent = formatarDuracao(duracaoTurno);
+    document.getElementById('t2-dur').textContent = formatarDuracao(t2Fim - t2Ini);
+}
 
-    // Atualiza a nota informativa no fundo consoante a operação
-    if (tipo === 'MC') {
-        notaEl.textContent = '* Médio Curso: termina o 2º turno 30 min antes da aterragem.';
-    } else {
-        const hora2Servico = minutosParaHora(ater - servico);
-        notaEl.textContent = `* Início do 2º serviço de bordo às ${hora2Servico} (10 min após o fim do 2º turno).`;
-    }
+function resetApp() {
+    document.getElementById('ftl-hora').value = "";
+    document.getElementById('rest-inicio').value = "";
+    document.getElementById('rest-aterragem').value = "";
+    calcularFTL();
+    calcularCrewRest();
 }
 
 iniciarServicos();
-calcularFTL();
-calcularCrewRest();
+resetApp();
