@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ftl-app-v10';
+const CACHE_NAME = 'ftl-app-v11';
 const FILES_TO_CACHE = [
     './',
     './index.html',
